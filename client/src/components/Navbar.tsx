@@ -21,6 +21,7 @@ export default function Navbar() {
   }
 
   return (
+    <>
     <nav className={styles.navbar}>
       <div className={styles.navLinks}>
         <Link to="/accountHome">Home</Link>
@@ -49,6 +50,9 @@ export default function Navbar() {
               </a>
           )}
       </div>
+      
     </nav>
+    <div className={styles.navAccent}></div>
+    </>
   );
 }

@@ -9,6 +9,7 @@ import (
 func RegisterRoutes(app *fiber.App) {
 	g := app.Group("/api/team")
 	g.Use(middleware.RequireAuth)
+	g.Post("/createTeam", CreateTeam)
 	g.Get("/summary", Summary)
 	g.Get("/advanced", Advanced)
 	g.Get("/PlayerStats", PlayerStats)

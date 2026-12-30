@@ -4,3 +4,4 @@ uploads/*
 .env
 faceit-stats.json
 ./FakeUploads
+TODO.md

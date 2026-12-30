@@ -225,6 +225,7 @@ func Login(c fiber.Ctx) error {
 	).Scan(&accountID, &storedHash, &linkedSteamID)
 
 	if err == sql.ErrNoRows {
+		log.Print("Email was not found")
 		return c.Status(401).SendString("Invalid email or password")
 	}
 	if err != nil {
@@ -233,6 +234,7 @@ func Login(c fiber.Ctx) error {
 	}
 
 	if !CheckPassword(req.Password, storedHash) {
+		log.Print("Something wrong with check")
 		return c.Status(401).SendString("Invalid email or password")
 	}
 
@@ -257,6 +259,7 @@ func Login(c fiber.Ctx) error {
 						p.Avatar, p.AvatarFull, linkedSteamID.Int64,
 					); execErr != nil {
 						log.Printf("avatar backfill failed for steamID %d: %v", linkedSteamID.Int64, execErr)
+						return c.Status(500).SendString("Something went wrong. Please try again.")
 					}
 				}
 			}
@@ -277,7 +280,7 @@ func Login(c fiber.Ctx) error {
 		SameSite: "Lax",
 		MaxAge:   7 * 24 * 60 * 60,
 	})
-
+	log.Printf("Succesful Login for %v", accountID)
 	return c.Redirect().Status(200).To("http://localhost:6969/accountHome")
 
 }
@@ -416,9 +419,12 @@ func GetPlayerPageData(db *sql.DB, accountID int64) (model.PlayerPageData, error
 		&data.PlayerName,
 		&data.TeamName,
 	)
+
 	if err != nil {
+		log.Print("Error with Player PAge data")
 		return model.PlayerPageData{}, fmt.Errorf("getPlayerPageData: %w", err)
 	}
+	log.Printf("%v was found", data.PlayerName)
 	return data, nil
 }
 func GetUserIDFromCookie(c fiber.Ctx) (int64, error) {

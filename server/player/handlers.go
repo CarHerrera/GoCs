@@ -55,6 +55,7 @@ func MeStats(c fiber.Ctx) error {
 	accountID := c.Locals("accountID").(int64)
 	data, err := auth.GetPlayerPageData(database.DB, accountID)
 	if err != nil {
+		log.Printf("Could not find player")
 		return c.Status(500).SendString("Failed to load player data")
 	}
 
@@ -180,7 +181,18 @@ func LinkSteam(c fiber.Ctx) error {
 		log.Printf("DB error checking steamid: %v", err)
 		return c.Status(500).SendString("Something went wrong. Please try again.")
 	}
-
+	var username string
+	err = database.DB.QueryRow("SELECT USERNAME FROM USER_ACCOUNTS WHERE ACCOUNTID = ?", accountID).Scan(&username)
+	// Maybe an error where no username is detected?
+	var t int64
+	err = database.DB.QueryRow("SELECT PLAYERID FROM PLAYERS WHERE PLAYERID = ?", req.SteamID).Scan(&t)
+	if err == sql.ErrNoRows {
+		_, err = database.DB.Exec("INSERT IGNORE INTO PLAYERS (PLAYERID, PLAYERNAME) VALUES (?,?)", req.SteamID, username)
+	}
+	if err != nil {
+		log.Printf("Insert into player error: %v", err)
+		return c.Status(500).SendString("Failed to link Steam account")
+	}
 	_, err = database.DB.Exec(
 		"UPDATE USER_ACCOUNTS SET STEAMID = ? WHERE ACCOUNTID = ?",
 		req.SteamID, accountID,

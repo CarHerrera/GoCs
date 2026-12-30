@@ -39,7 +39,7 @@ func main() {
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     []string{"http://localhost:6969", "http://127.0.0.1:6969/", "https://localhost:6969"},
 		AllowMethods:     []string{"GET", "POST", "HEAD", "PUT", "DELETE", "PATCH"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Accept"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "AllowCredentials"},
 		AllowCredentials: true,
 	}))
 	app.Use("/static", static.New("./static"))
@@ -63,19 +63,18 @@ func main() {
 		}
 		file := []model.BaseDemo{}
 		for _, e := range entries {
-			
-			
+
 			if lastthree := e.Name()[len(e.Name())-3:]; lastthree != "dem" {
 				continue
 			}
 			// fmt.Printf("Name: %v\n", e)
-			
+
 			var row model.BaseDemo
-			
+
 			if err := database.DB.QueryRow("SELECT DEMO_NAME, MATCHID, COALESCE(MATCH_DATE, ''), COALESCE(SAVED_DATE, ''), MAP, PARSED_STATS, PARSED_2D FROM MATCHES WHERE DEMO_NAME = ? ORDER BY MATCH_DATE DESC", e.Name()).Scan(&row.FileName, &row.ID, &row.SavedDate, &row.ModDate, &row.Map, &row.BaseStats, &row.Parsed); err != nil {
-				
+
 				if err == sql.ErrNoRows {
-					
+
 					path := auth.GetDemoPath() + e.Name()
 					demofile, _ := os.Open(path)
 					// fmt.Printf("Name: %v\n", path)

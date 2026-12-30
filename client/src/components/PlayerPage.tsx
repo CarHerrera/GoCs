@@ -1,5 +1,5 @@
 import styles from '../css/PlayerPage.module.css';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Cookies from 'js-cookie';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -106,7 +106,7 @@ function UnparsedCard({ note }: { note: UnparsedNote }) {
 function LoadingState() {
   return (
     <>
-      <div className={styles.navAccent} />
+      
       <main className={styles.page}>
         <div className={styles.playerHeader}>
           {/* Avatar placeholder */}
@@ -139,16 +139,32 @@ function LoadingState() {
 function NoMatchesState({ username }: { username: string }) {
   // Shows the shell of the page but with an empty state message
   // instead of blank stats — gives the user context on what to do next
+  const [showTeamModal, setShowTeamModal] = useState(false);
   const initials = username.slice(0, 2).toUpperCase();
   return (
     <>
-      <div className={styles.navAccent} />
+    {showTeamModal && <CreateTeamModal onClose={() => setShowTeamModal(false)}/>}
+      
       <main className={styles.page}>
         <div className={styles.playerHeader}>
           <div className={styles.playerAvatar}>{initials}</div>
           <div className={styles.playerMeta}>
             <h1 className='username'>{username}</h1>
             <div className={styles.sub}>No matches parsed yet</div>
+          </div>
+        </div>
+        <div>
+          
+        </div>
+        <div className={styles.statsPanel} style={{display:"flex", justifyContent:"space-between"}}>
+          <div>
+             <button>Upload Demo</button>
+          </div>
+          <div>
+            <button onClick={() => setShowTeamModal(true)}>
+
+              Create Team
+            </button>
           </div>
         </div>
         <div className={styles.statsPanel}>
@@ -286,12 +302,96 @@ function OnboardingModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function CreateTeamModal({onClose} : {onClose: () => void}){
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [teamName, setTeamName] = useState("");
+  const [teamDesc, setTeamDesc] = useState("");
+  const [status, setStatus] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      const f = e.target.files?.[0] ?? null;
+      setFile(f);
+    // setStatus(null);
+  };
+
+  async function handleTeamCreation(e: React.FormEvent){
+    
+    e.preventDefault();
+    const fd = new FormData();
+    fd.append("team_name", teamName)
+    if (file){
+      fd.append('team_picture', file);
+    }
+    fd.append("desc", teamDesc)
+    try {
+      const res = await fetch(`http://localhost:4000/api/team/createTeam`, {
+        method: 'POST',
+        credentials: 'include',
+        body: fd,
+      });
+      if (res.ok) {
+        setStatus({ type: 'success', msg: 'Team Created successfully.' });
+      } else {
+        setStatus({ type: 'error', msg: 'Team was not created.' });
+      }
+    } catch{
+      setStatus({ type: 'error', msg: 'Unexpected Error while creating team.' });
+    }
+  }
+  return (<div className={styles.modalOverlay}>
+    <div  className={styles.createTeam}>
+      
+      <button onClick={onClose} style={{ float:'right', background: 'none', border: 'none', color: '#5c6080', cursor: 'pointer', fontSize: 22, padding:"1.5rem" }}>✕</button>
+      <br></br>
+      <div>
+        Create your team!
+        <div className={styles.teamForm}>
+            <input 
+            value={teamName}
+            placeholder="Team Name" 
+            name="team_name" 
+            onChange={e => setTeamName(e.target.value)}
+            required></input>
+            
+            {/* <label>Upload Profile Picture</label> */}
+            <button
+              className="upload-browse-btn"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Browse Pictures
+            </button>
+            <input  
+              name="team_picture" 
+              ref={fileInputRef}
+              accept='image/*'
+              type="file"
+              style={{display:'none'}}
+              onChange={handleFileChange}
+            />
+            <input 
+              placeholder='A Team Description' 
+              name="desc"
+              value={teamDesc}
+              onChange={e => setTeamDesc(e.target.value)}
+            />
+            <br></br>
+            <button type='submit' onClick={handleTeamCreation}>Submit</button>
+        </div>
+        {status && (
+          <p className={`upload-status ${status.type}`}>{status.msg}</p>
+        )}
+
+      </div>
+    </div>
+  </div>)
+}
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function PlayerPage() {
   const [data, setData] = useState<PlayerPageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
@@ -299,6 +399,7 @@ export default function PlayerPage() {
       .then(res => {
         if (res.status === 401) {
           // Not logged in — kick them back to login
+          console.log("Not logged in, redirecting")
           window.location.href = '/';
           return null;
         }
@@ -334,6 +435,7 @@ export default function PlayerPage() {
   if (!data.hasMatches) {
     return <>
       {showModal && <OnboardingModal onClose={() => setShowModal(false)} />}    
+
       {loading ? (
         <NoMatchesState username="" />
       ) :  user ? (
@@ -353,7 +455,7 @@ export default function PlayerPage() {
       {showModal && <OnboardingModal onClose={() => setShowModal(false)} />}
 
       
-      {/* <div className={styles.navAccent} /> */}
+      {/*  */}
 
       <main className={styles.page}>
 

@@ -63,16 +63,17 @@ const SeasonsOverview: React.FC = () => {
         setSeasons(d)
       }).catch(() => {});
   }, []);
+  console.log(seasons);
   return (
     <div className="seasons-overview">
       <div className="roster-label">Seasons</div>
       <div className="seasons-grid">
-        {seasons.map(s => (
+        {/* {seasons.map(s => (
           <a key={s.id} className="season-card" href={`/season/${s.id}`}>
             <div className="season-card-name">{s.name}</div>
             <div className="season-card-dates">{s.startDate} → {s.endDate || 'ongoing'}</div>
           </a>
-        ))}
+        ))} */}
       </div>
     </div>
   );

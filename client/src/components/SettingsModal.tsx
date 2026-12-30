@@ -102,7 +102,7 @@ const RosterSection: React.FC = () => {
 
       <p className="settings-section-desc">Drag to reorder · Toggle active status</p>
       <div className="settings-roster-list">
-        {members.map((m, idx) => (
+        {/* {members.map((m, idx) => (
           <div key={m.id} className="settings-roster-row" draggable
             onDragStart={() => handleDragStart(idx)}
             onDragEnter={() => handleDragEnter(idx)}
@@ -118,7 +118,7 @@ const RosterSection: React.FC = () => {
               {m.isActive ? 'Active' : 'Sub'}
             </button>
           </div>
-        ))}
+        ))} */}
       </div>
     </div>
   );
@@ -375,7 +375,7 @@ const saveRole = async (playerId: string) => {
               </div>
             )}
 
-            {section === 'roster' && (
+            {/* {section === 'roster' && (
               <RosterSection />
             )}
 
@@ -385,7 +385,7 @@ const saveRole = async (playerId: string) => {
 
             {section === 'unassigned' && (
               <UnassignedSection />
-            )}
+            )} */}
           </div>
         </div>
       </div>

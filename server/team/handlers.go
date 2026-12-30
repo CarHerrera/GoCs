@@ -19,6 +19,65 @@ import (
 	"github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/msg"
 )
 
+func CreateTeam(c fiber.Ctx) error {
+	accountID, ok := c.Locals("accountID").(int64)
+	if !ok {
+		log.Print("Unauthorized")
+		return c.Status(401).SendString("Unauthorized")
+	}
+	player, err := auth.GetPlayerPageData(database.DB, accountID)
+	if err != nil {
+		log.Print("Could not load player data")
+		return c.Status(500).SendString("Failed to load player data")
+	}
+	teamname := c.FormValue("team_name")
+	TeamPicture, err := c.FormFile("team_picture")
+	Desc := c.FormValue("desc")
+	pic_loc := "/home/arsenate/Code/GoCs/uploads/" + TeamPicture.Filename
+	if err = c.SaveFile(TeamPicture, pic_loc); err != nil {
+		log.Printf("Team picture caused an error.\n Tried to save at %v err:%v", pic_loc, err)
+		return c.Status(500).SendString("Could not save team picture")
+	}
+	_, err = database.DB.Exec(
+		"INSERT INTO TEAMS (TEAMNAME, TEAM_LOGO_URL, DESCRIPTION, CREATED_BY) "+
+			"VALUES (?,?,?,?)",
+		teamname, pic_loc, Desc, player.AccountID,
+	)
+	var steamLinked bool
+	if player.SteamID.Valid {
+		steamLinked = false
+	} else {
+		steamLinked = true
+	}
+	if err != nil {
+		log.Print("Team was not created")
+		c.Status(500).SendString("Error Creating Team")
+	}
+	var result = model.TeamCreation{
+		TeamName:     teamname,
+		Descsription: Desc,
+		TeamPicture:  pic_loc,
+	}
+	if steamLinked {
+		database.DB.Exec(
+			"INSERT INTO TEAM_MEMBERS"+
+				"(PLAYERID, TEAMNAME, JOINED_AT)"+
+				"VALUES (?, ?, ?)",
+			player.SteamID, teamname, time.Now(),
+		)
+		return c.JSON(fiber.Map{
+			"message":      "Team Created Successfully",
+			"player_added": true,
+			"team":         result,
+		})
+	}
+	return c.JSON(fiber.Map{
+		"message":      "Team Created Successfully",
+		"player_added": false,
+		"team":         result,
+	})
+}
+
 func Summary(c fiber.Ctx) error {
 	accountID, ok := c.Locals("accountID").(int64)
 	if !ok {

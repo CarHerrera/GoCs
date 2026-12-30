@@ -80,6 +80,13 @@
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
+.navAccent {
+
+  /* padding-top: 20px; */
+  height: 2px;
+  background: linear-gradient(to right, #4f8ef7 0%, #4f8ef700 60%);
+}
+
 .navSteamBtn:hover {
   background: #2a475e;
   border-color: #4f8ef7;

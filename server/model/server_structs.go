@@ -60,3 +60,9 @@ type PlayerMatch struct {
 	Assists  int    `json:"assists"`
 	Deaths   int    `json:"deaths"`
 }
+
+type TeamCreation struct {
+	TeamName     string `json:"team_name"`
+	TeamPicture  string `json:"team_picture"`
+	Descsription string `json:"desc"`
+}

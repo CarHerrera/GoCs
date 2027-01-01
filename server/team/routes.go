@@ -14,6 +14,8 @@ func RegisterRoutes(app *fiber.App) {
 	g.Get("/advanced", Advanced)
 	g.Get("/PlayerStats", PlayerStats)
 	g.Get("/info", Info)
+	g.Get("/:id<int>/info", TeamInfo)
+	g.Post("/:id/setPrimary", PrimaryAssign)
 	g.Get("/Logo", Logo)
 	g.Get("/demos", Demos)
 	g.Post("/upload-demo", UploadDemo)

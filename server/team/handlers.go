@@ -2,11 +2,13 @@ package team
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"math"
 	"os"
 	"path"
+	"path/filepath"
 	database "server/DB"
 	"server/auth"
 	"server/model"
@@ -17,6 +19,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	dem "github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs"
 	"github.com/markus-wa/demoinfocs-golang/v5/pkg/demoinfocs/msg"
+	"github.com/valyala/fasthttp"
 )
 
 func CreateTeam(c fiber.Ctx) error {
@@ -31,51 +34,70 @@ func CreateTeam(c fiber.Ctx) error {
 		return c.Status(500).SendString("Failed to load player data")
 	}
 	teamname := c.FormValue("team_name")
-	TeamPicture, err := c.FormFile("team_picture")
 	Desc := c.FormValue("desc")
-	pic_loc := "/home/arsenate/Code/GoCs/uploads/" + TeamPicture.Filename
-	if err = c.SaveFile(TeamPicture, pic_loc); err != nil {
-		log.Printf("Team picture caused an error.\n Tried to save at %v err:%v", pic_loc, err)
-		return c.Status(500).SendString("Could not save team picture")
+
+	var pic_loc sql.NullString
+	file, err := c.FormFile("team_picture")
+	switch {
+	case err == nil:
+		name := fmt.Sprintf("%d_%s", time.Now().UnixNano(), filepath.Base(file.Filename))
+		path := filepath.Join("/home/arsenate/Code/GoCs/uploads", name)
+		if err := c.SaveFile(file, path); err != nil {
+			log.Printf("Could not save team picture at %v err:%v", path, err)
+			return c.Status(500).SendString("Could not save team picture")
+		}
+		pic_loc = sql.NullString{String: path, Valid: true}
+	case errors.Is(err, fasthttp.ErrMissingFile), errors.Is(err, fasthttp.ErrNoMultipartForm):
+		// no file sent, so leave it NULL
+	default:
+		log.Printf("Bad file upload err:%v", err)
+		return c.Status(400).SendString("Invalid file upload")
 	}
-	_, err = database.DB.Exec(
+	r, err := database.DB.Exec(
 		"INSERT INTO TEAMS (TEAMNAME, TEAM_LOGO_URL, DESCRIPTION, CREATED_BY) "+
 			"VALUES (?,?,?,?)",
 		teamname, pic_loc, Desc, player.AccountID,
 	)
-	var steamLinked bool
-	if player.SteamID.Valid {
-		steamLinked = false
-	} else {
-		steamLinked = true
-	}
 	if err != nil {
 		log.Print("Team was not created")
-		c.Status(500).SendString("Error Creating Team")
+		return c.Status(500).SendString("Error Creating Team")
 	}
+	teamid, err := r.LastInsertId()
 	var result = model.TeamCreation{
 		TeamName:     teamname,
 		Descsription: Desc,
 		TeamPicture:  pic_loc,
 	}
-	if steamLinked {
-		database.DB.Exec(
-			"INSERT INTO TEAM_MEMBERS"+
-				"(PLAYERID, TEAMNAME, JOINED_AT)"+
-				"VALUES (?, ?, ?)",
-			player.SteamID, teamname, time.Now(),
-		)
-		return c.JSON(fiber.Map{
-			"message":      "Team Created Successfully",
-			"player_added": true,
-			"team":         result,
-		})
+	_, err = database.DB.Exec(
+		"INSERT INTO TEAM_MEMBERS"+
+			"(ACCOUNTID, TEAM_ID, JOINED_AT)"+
+			"VALUES (?, ?, ?)",
+		player.AccountID, teamid, time.Now(),
+	)
+	if err != nil {
+		log.Printf("Team created but user was not added to team err:%v", err)
+		return c.Status(500).SendString("Error Adding User to Team")
 	}
 	return c.JSON(fiber.Map{
-		"message":      "Team Created Successfully",
-		"player_added": false,
-		"team":         result,
+		"message": "Team Created Successfully",
+		"team":    result,
 	})
+}
+
+func PrimaryAssign(c fiber.Ctx) error {
+	accountID, ok := c.Locals("accountID").(int64)
+	teamid := c.Params("id")
+	if !ok {
+		log.Print("Unauthorized")
+		return c.Status(401).SendString("Unauthorized")
+	}
+	player, err := auth.GetPlayerPageData(database.DB, accountID)
+	if err != nil {
+		log.Print("Could not load player data")
+		return c.Status(500).SendString("Failed to load player data")
+	}
+	log.Printf("%v %v %v", teamid, player)
+	return c.Status(500).SendString("Not Working yet bro stop")
 }
 
 func Summary(c fiber.Ctx) error {
@@ -582,6 +604,32 @@ func Info(c fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"teamName":    team,
+		"playerCount": playerCount,
+		"matchCount":  matchCount,
+		"seasonCount": seasonCount,
+	})
+}
+
+func TeamInfo(c fiber.Ctx) error {
+	accountID, ok := c.Locals("accountID").(int64)
+	teamid := c.Params("id")
+	if !ok {
+		return c.Status(401).SendString("Unauthorized")
+	}
+	_, err := auth.GetPlayerPageData(database.DB, accountID)
+	if err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "No team linked"})
+	}
+
+	var playerCount, matchCount, seasonCount int
+	var teamname string
+	database.DB.QueryRow(`SELECT TEAMNAME FROM TEAMS WHERE TEAM_ID = ?`, teamid).Scan(&teamname)
+	database.DB.QueryRow(`SELECT COUNT(*) FROM TEAM_MEMBERS WHERE TEAM_ID = ?`, teamid).Scan(&playerCount)
+	database.DB.QueryRow(`SELECT COUNT(*) FROM MATCHES WHERE TEAM_A_ID = ? OR TEAM_B_ID = ?`, teamid, teamid).Scan(&matchCount)
+	database.DB.QueryRow(`SELECT COUNT(*) FROM SEASONS WHERE TEAM_ID = ?`, teamid).Scan(&seasonCount)
+	// log.Printf("WE ARE IN TEAM INFO WITH A PARAMETER")
+	return c.JSON(fiber.Map{
+		"teamName":    teamname,
 		"playerCount": playerCount,
 		"matchCount":  matchCount,
 		"seasonCount": seasonCount,

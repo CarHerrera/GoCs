@@ -1,7 +1,8 @@
 import styles from '../css/PlayerPage.module.css';
+import '../css/PlayerPage.css'
 import React, { useState, useEffect, useRef } from 'react';
 import Cookies from 'js-cookie';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -39,13 +40,22 @@ interface UnparsedNote {
 // This is what the API returns — matches your Go response shape
 interface PlayerPageData {
   hasMatches: boolean;
+  hasTeams: boolean;
   steamLinked: boolean;
+  teams: Team[];
   steamId?: number;
   // these get added later once you build out the stats endpoint
   stats?: SeasonStats;
   recentMatches?: Match[];
   gameNotes?: GameNote[];
   unparsedNotes?: UnparsedNote[];
+
+}
+interface Team {
+  team_name: string;
+  team_picture: string | null;
+  desc: string;
+  id: number;
 }
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
@@ -135,50 +145,9 @@ function LoadingState() {
 }
 
 // ─── No matches state ─────────────────────────────────────────────────────────
+const PROFILE_TABS = ["default", "stats", "teams"] as const;
+type ProfileTabs = (typeof PROFILE_TABS)[number]
 
-function NoMatchesState({ username }: { username: string }) {
-  // Shows the shell of the page but with an empty state message
-  // instead of blank stats — gives the user context on what to do next
-  const [showTeamModal, setShowTeamModal] = useState(false);
-  const initials = username.slice(0, 2).toUpperCase();
-  return (
-    <>
-    {showTeamModal && <CreateTeamModal onClose={() => setShowTeamModal(false)}/>}
-      
-      <main className={styles.page}>
-        <div className={styles.playerHeader}>
-          <div className={styles.playerAvatar}>{initials}</div>
-          <div className={styles.playerMeta}>
-            <h1 className='username'>{username}</h1>
-            <div className={styles.sub}>No matches parsed yet</div>
-          </div>
-        </div>
-        <div>
-          
-        </div>
-        <div className={styles.statsPanel} style={{display:"flex", justifyContent:"space-between"}}>
-          <div>
-             <button>Upload Demo</button>
-          </div>
-          <div>
-            <button onClick={() => setShowTeamModal(true)}>
-
-              Create Team
-            </button>
-          </div>
-        </div>
-        <div className={styles.statsPanel}>
-          <div style={{ padding: '32px 0', textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: '#5c6080', marginBottom: 8 }}>No data yet</div>
-            <div style={{ fontSize: 12, color: '#3a3f58' }}>
-              Upload a demo file to see your stats appear here
-            </div>
-          </div>
-        </div>
-      </main>
-    </>
-  );
-}
 
 // ─── Onboarding modal ─────────────────────────────────────────────────────────
 
@@ -391,6 +360,8 @@ export default function PlayerPage() {
   const [data, setData] = useState<PlayerPageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [showTeamModal, setShowTeamModal] = useState(false);
+  const [currentView, setCurrentView] = useState<ProfileTabs>('default')
   
   const { user, loading } = useAuth();
   const navigate = useNavigate();
@@ -432,28 +403,30 @@ export default function PlayerPage() {
   if (!data) return null;
   console.log(data)
   // State 2 — Steam linked but no demos parsed yet
-  if (!data.hasMatches) {
-    return <>
-      {showModal && <OnboardingModal onClose={() => setShowModal(false)} />}    
+  // if (!data.hasMatches) {
+  //   return <>
+  //     {showModal && <OnboardingModal onClose={() => setShowModal(false)} />}    
 
-      {loading ? (
-        <NoMatchesState username="" />
-      ) :  user ? (
-        <NoMatchesState username={user.playerName ? user.playerName : user.username} />
-      ) : (<NoMatchesState username="An Error Occurred" />
+  //     {loading ? (
+  //       <NoMatchesState username="" />
+  //     ) :  user ? (
+  //       <NoMatchesState username={user.playerName ? user.playerName : user.username} />
+  //     ) : (<NoMatchesState username="An Error Occurred" />
 
-      ) }
-    </>
-  }
+  //     ) }
+  //   </>
+  // }
      
 
   // State 3 — full data, render the page
+  console.log(data.teams)
+  console.log(data.hasTeams)
   const initials = (user?.playerName ?? user?.username ?? '').slice(0, 2).toUpperCase();
 
   return (
     <>
       {showModal && <OnboardingModal onClose={() => setShowModal(false)} />}
-
+      {showTeamModal && <CreateTeamModal onClose={() => setShowTeamModal(false)}/>}
       
       {/*  */}
 
@@ -471,35 +444,158 @@ export default function PlayerPage() {
             </div>
           </div>
         </div>
-
-        {/* Stats Panel */}
-        <div className={styles.statsPanel}>
-          <div className={styles.statsPanelHeader}>
-            <span className={styles.label}>Season stats</span>
+        {/* DEMO AND TEAM BUTTONS */}
+        <div style={{display:"flex", justifyContent:"space-between"}}>
+          <div>
+             <button>Upload Demo</button>
           </div>
-          <div className={styles.statGrid}>
-            {(['appearances', 'kills', 'assists', 'deaths', 'KD'] as const).map(key => (
-              <div key={key} className={styles.statCell}>
-                <div className={`${styles.statValue}`}>
-                  {typeof data.stats?.[key] === 'number' ? Math.floor(data.stats[key] * 100) / 100 : data.stats?.[key] ?? '—'}
-                </div>
-                <div className={styles.statLabel}>
-                  {{ appearances: 'Appearances', kills:'kills', assists: 'Assists', deaths:'deaths', KD:"Ratio" }[key]}
-                </div>
-              </div>
-            ))}
-          </div>
+          <div>
+            <button onClick={() => setShowTeamModal(true)}>
 
-          <div className={styles.recentLabel}>Recent matches</div>
-          <div className={styles.matchList}>
-            {(data.recentMatches ?? []).map((match, i) => (
-              <MatchRow key={i} match={match} />
-            ))}
+              Create Team
+            </button>
           </div>
         </div>
+        <div className={"tabContainer"}>
+            <div className={"viewTabs"}>
+              {(PROFILE_TABS.map(v => {
+                return (<button
+                  key={v}
+                  className={`viewTabButton ${currentView === v ? 'active' : ''}`}
+                  onClick={() => setCurrentView(v)}
+                >
+                  {v}
+                </button>)
+              }))}
+                
+            </div>
+                
+            
+        </div>
+
+        { currentView == 'default' && (
+            <>
+              <div className={styles.statsPanel}>
+                <div className={styles.statsPanelHeader}>
+                  <span className={styles.label}>Overall stats</span>
+                </div>
+                <div className={styles.statGrid}>
+                  {(['appearances', 'kills', 'assists', 'deaths', 'KD'] as const).map(key => (
+                    <div key={key} className={styles.statCell}>
+                      <div className={`${styles.statValue}`}>
+                        {typeof data.stats?.[key] === 'number' ? Math.floor(data.stats[key] * 100) / 100 : data.stats?.[key] ?? '—'}
+                      </div>
+                      <div className={styles.statLabel}>
+                        {{ appearances: 'Appearances', kills:'kills', assists: 'Assists', deaths:'deaths', KD:"Ratio" }[key]}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {(data.hasMatches ? (<>
+                  <div className={styles.recentLabel}>Recent matches</div>
+                    <div className={styles.matchList}>
+                      
+                      {(data.recentMatches ?? []).map((match, i) => (
+                        <MatchRow key={i} match={match} />
+                      ))}
+                  </div>
+                </>) : (<>
+                  <div style={{ padding: '32px 0', textAlign: 'center' }}>
+                  <div style={{ fontSize: 13, color: '#5c6080', marginBottom: 8 }}>No data yet</div>
+                  <div style={{ fontSize: 12, color: '#3a3f58' }}>
+                    This will show case the most recent matches that you've played in.
+                  </div>
+                </div>
+                </>))}
+                
+                </div>
+
+                <div style={{position: "relative"}} className={styles.statsPanel} >
+                    {(data.hasTeams ? (<div className='teamSummary'>
+                      {data.teams.map((v,i) => {
+                        const initials = (v.team_name ??  '').slice(0, 2).toUpperCase();
+                        return <Link key={i} style={{textDecoration:"none", color:"inherit"}} to={`/Team?teamid=${v.id}`}><div className="teamRow" >
+                          
+                          <div className="teamAvatar">
+                            {
+                              (v.team_picture == "" ? (<img></img>): (<div>{initials}</div>))
+                            }    
+                          </div>
+                            <div className='teamInfo'>
+                              <span className="teamName">
+                                {v.team_name}
+                              </span>
+                              <span className="teamDesc">
+                                {v.desc}
+                              </span>
+                              
+                            </div>
+                            <hr style={{margin:"0 auto", flexBasis:"100%", maxWidth:"85%",width:"100%", color:"rgba(58, 63, 88, 0.58)"}}></hr>                            
+                        </div>
+                        </Link>
+
+                      })}
+                      
+                    </div>) : (<>Bro</>))}
+                </div>
+            </>
+        )}
+        
+        { currentView == 'stats' && (
+            <>
+              <div className={styles.statsPanel}>
+                <div style={{ padding: '32px 0', textAlign: 'center' }}>
+                  <div style={{ fontSize: 13, color: '#5c6080', marginBottom: 8 }}>No data yet</div>
+                  <div style={{ fontSize: 12, color: '#3a3f58' }}>
+                    This will be your main stats across all teams
+                  </div>
+                </div>
+              </div>
+              
+            </>
+        )}
+
+        { currentView == 'teams' && (
+            <>
+              <div style={{position: "relative"}} className={styles.statsPanel} >
+                    {(data.hasTeams ? (<div className='teamSummary'>
+                      {data.teams.map((v,i) => {
+                        const initials = (v.team_name ??  '').slice(0, 2).toUpperCase();
+                        return <Link key={i} style={{textDecoration:"none", color:"inherit"}} to={`/Team?teamid=${v.id}`}><div className="teamRow" >
+                          
+                          <div className="teamAvatar">
+                            {
+                              (v.team_picture == "" ? (<img></img>): (<div>{initials}</div>))
+                            }    
+                          </div>
+                            <div className='teamInfo'>
+                              <span className="teamName">
+                                {v.team_name}
+                              </span>
+                              <span className="teamDesc">
+                                {v.desc}
+                              </span>
+                              
+                            </div>
+                            <div style={{right:"10%", position:"absolute"}}>Leave Team</div>
+                            <div style={{right:"20%", position:"absolute"}}>Star</div>
+                            <hr style={{margin:"0 auto", flexBasis:"100%", maxWidth:"85%",width:"100%", color:"rgba(58, 63, 88, 0.58)"}}></hr>                            
+                        </div>
+                        </Link>
+
+                      })}
+                      
+                    </div>) : (<>Bro</>))}
+                </div>
+              
+            </>
+        )}
+
+        {/* Stats Panel */}
+        
 
         {/* Team Notes */}
-        <div className={styles.teamSection}>
+        {/* <div className={styles.teamSection}>
           <div className={styles.teamSectionHeader} onClick={() => {
             navigate('/Team')
           }}>
@@ -532,7 +628,7 @@ export default function PlayerPage() {
               ))}
             </div>
           </div>
-        </div>
+        </div> */}
 
       </main>
     </>

@@ -6,6 +6,7 @@ import AdvancedTab from './AdvancedTab';
 import SettingsModal from './SettingsModal';
 import UploadDemoModal from './UploadDemoModal';
 import { useAuth } from '../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
 
 type TabType = 'Team' | 'Players' | 'Advanced';
 interface TeamInfo {
@@ -15,15 +16,30 @@ interface TeamInfo {
   seasonCount: number;
 }
 const TeamStatsDashboard: React.FC = (): ReactElement => {
+  const [searchParams] = useSearchParams();
   const [tab, setTab] = useState<TabType>('Team');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [teamInfo, setTeamInfo] = useState<TeamInfo | null>(null);
-  const fetchTeamInfo = () => {
+  const matchId = searchParams.get("teamid")
+  console.log(matchId)
+  const fetchPrimaryTeamInfo = () => {
     fetch('http://localhost:4000/api/team/info', { credentials: 'include' })
       .then(r => r.json()).then(setTeamInfo).catch(() => {});
   };
-  useEffect(() => { fetchTeamInfo(); }, []);
+  const fetchTeamInfo = () => {
+    fetch(`http://localhost:4000/api/team/${matchId}/info`, { credentials: 'include' })
+      .then(r => r.json()).then(setTeamInfo).catch(() => {});
+  };
+  useEffect(() => { 
+    if (matchId == null){
+      fetchPrimaryTeamInfo(); 
+    } else {
+      fetchTeamInfo()
+    }
+    
+  }, []);
+  console.log(teamInfo)
   return (
     <div className="dashboard">
       <div className="dashboard-container">
@@ -76,7 +92,7 @@ const TeamStatsDashboard: React.FC = (): ReactElement => {
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         teamName={teamInfo?.teamName ?? ''}
-        onRenamed={fetchTeamInfo}
+        onRenamed={fetchPrimaryTeamInfo}
       />
     </div>
   );

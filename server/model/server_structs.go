@@ -62,7 +62,8 @@ type PlayerMatch struct {
 }
 
 type TeamCreation struct {
-	TeamName     string `json:"team_name"`
-	TeamPicture  string `json:"team_picture"`
-	Descsription string `json:"desc"`
+	TeamName     string         `json:"team_name"`
+	TeamPicture  sql.NullString `json:"team_picture"`
+	Descsription string         `json:"desc"`
+	TeamID       int            `json:"id"`
 }

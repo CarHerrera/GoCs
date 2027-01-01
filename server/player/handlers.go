@@ -150,6 +150,31 @@ func MeStats(c fiber.Ctx) error {
 		log.Printf("ERROR :%v", err)
 	}
 
+	query = `
+		SELECT tm.TEAM_ID, t.TEAMNAME, t.DESCRIPTION, t.TEAM_LOGO_URL 
+		FROM TEAM_MEMBERS tm 
+		LEFT JOIN TEAMS t ON tm.TEAM_ID = t.TEAM_ID 
+		WHERE tm.ACCOUNTID = ?
+	`
+	user_teams, err := database.DB.Query(query, data.AccountID)
+	if err == nil {
+		teams := []model.TeamCreation{}
+		for user_teams.Next() {
+			var teamid int
+			var teamname, desc string
+			var profilepic sql.NullString
+			user_teams.Scan(&teamid, &teamname, &desc, &profilepic)
+			teams = append(teams, model.TeamCreation{
+				TeamName: teamname, TeamPicture: profilepic,
+				Descsription: desc, TeamID: teamid,
+			})
+			defer user_teams.Close()
+		}
+		response["teams"] = teams
+		response["hasTeams"] = len(teams) > 0
+	} else {
+		log.Printf("ERROR: %v ERROR", err)
+	}
 	return c.JSON(response)
 }
 
